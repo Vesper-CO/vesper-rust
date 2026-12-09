@@ -328,7 +328,9 @@ def main():
         p = meta.get(b.id, {})
         mods.append({"id": b.id, "name": p.get("name", b.id), "version": b.version, "summary": p.get("summary", ""), "icon": p.get("icon") or ""})
     mods.sort(key=lambda m: m["name"].lower())
-    discord = os.environ.get("VESPER_DISCORD_APP_ID", "").strip().isdigit()
+    # The client is built from horizon-game, which has no Discord part (Horizon's own client adds it), so the launcher
+    # keeps showing its own presence while the game runs.
+    discord = False
     manifest = {"mods": mods, "discord": discord, "horizon": revision, "mode": used}
     (args.out / "vesper-mods.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
