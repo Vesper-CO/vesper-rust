@@ -136,6 +136,8 @@ jobs:
         with:
           workspaces: src
 
+      # horizon-game is the game without Horizon's own online parts (heartbeat, friends, official servers, performance
+      # sharing, Discord), which horizon-official, Horizon's published client, adds. Its program is still horizon-client.
       # If the mods build on Linux but not here, the week's build is still made, without them.
       - name: Build the client
         id: native
@@ -145,7 +147,7 @@ jobs:
         run: |
           features=""
           if grep -qE '^mods *=' crates/horizon-client/Cargo.toml; then features="--features horizon-client/mods"; fi
-          cargo build --release --locked -p horizon-client --bin horizon-client $features
+          cargo build --release --locked -p horizon-game --bin horizon-client $features
 
       - name: Build the client without the native mods
         if: steps.native.outcome == 'failure'
@@ -155,9 +157,9 @@ jobs:
           printf '## Native mods were NOT built\n\nThe Windows build with native mods failed (see the "Build the client" step); this release is the plain client.\n' >> "$GITHUB_STEP_SUMMARY"
           rm -rf src && mkdir src
           tar -xzf source-plain.tar.gz -C src
-          printf '{"mods":[],"discord":true,"mode":"none"}\n' > src/vesper-mods.json
+          printf '{"mods":[],"discord":false,"mode":"none"}\n' > src/vesper-mods.json
           cd src
-          cargo build --release --locked -p horizon-client --bin horizon-client
+          cargo build --release --locked -p horizon-game --bin horizon-client
 
       - name: Package
         shell: bash
