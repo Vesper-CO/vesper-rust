@@ -20,6 +20,9 @@ never lost to one mod. Mods that need an API package or a post-build step run by
 build those.
 
 Needs: git, Python 3.11, cargo, rsync (a Linux runner), and the network. Set GITHUB_TOKEN to avoid GitHub's API limits.
+
+Horizon's registry dropped that tooling (native mods are now built one by one, against Horizon's SDK, by its own
+launcher). When the registry no longer has it, the client is built without native mods instead of failing.
 """
 import argparse
 import json
@@ -31,7 +34,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-REGISTRY_GIT = "https://github.com/horizon-rust/horizon-mods"
+REGISTRY_GIT = "https://gitlab.com/horizon-rust/horizon-mods.git"
 HERE = Path(__file__).resolve().parent
 
 
@@ -92,7 +95,7 @@ def _vesper_mixins_rev(text):
         return best[1]
     # Last resort: the tool's current head (bundles are normally tested against a pinned commit; this may differ).
     try:
-        out = _sp.run(["git", "ls-remote", "https://github.com/horizon-rust/horizon-mixins", "HEAD"],
+        out = _sp.run(["git", "ls-remote", "https://gitlab.com/horizon-rust/horizon-mixins.git", "HEAD"],
                       capture_output=True, text=True, check=True, timeout=60).stdout.split()
         if out and len(out[0]) == 40:
             print("WARNING: MIXINS_REV not found in source; using horizon-mixins HEAD " + out[0])
@@ -282,9 +285,20 @@ def main():
     tool = None
     if args.mode != "none":
         os.environ["VESPER_HORIZON_SRC"] = str(tree)
-        nc = load_registry(args.registry.resolve())
-        revision = prepare_tree(tree, nc.native)
-        log(f"Horizon {revision[:7]}")
+        try:
+            nc = load_registry(args.registry.resolve())
+        except (FileNotFoundError, ImportError) as e:
+            log(f"::warning title=Native mods NOT built::Horizon's mod registry no longer has the tooling that puts native "
+                f"mods into the game ({e}). This build has no native mods.")
+            summary = os.environ.get("GITHUB_STEP_SUMMARY")
+            if summary:
+                with open(summary, "a", encoding="utf-8") as f:
+                    f.write("## Native mods were NOT built\n\nHorizon's mod registry no longer has scripts/native_compat.py "
+                            "(native mods are now built per mod against Horizon's SDK), so this build is the plain client.\n")
+            ladder = ["none"]
+        if nc is not None:
+            revision = prepare_tree(tree, nc.native)
+            log(f"Horizon {revision[:7]}")
     for mode in ladder:
         if mode == "none":
             break
