@@ -16,7 +16,7 @@ file is checked against the size and SHA-256 the index lists, and nothing comes 
 import argparse, hashlib, json, re, shutil, subprocess, sys, time, urllib.request, zipfile
 from pathlib import Path
 
-INDEX = "https://horizon-rust.github.io/horizon-mods/index.json"
+INDEX = "https://dl.playhorizon.dev/mods/pages/index.json"
 HOOKS_FILE = "crates/horizon-client/src/game/native_hooks.rs"
 MAX_FILE = 8 << 20
 
@@ -48,9 +48,11 @@ def fetch(url_or_path):
 
 
 def check_url(url):
-    ok = url.startswith("https://github.com/") and "/releases/download/" in url and ".." not in url and "?" not in url and "#" not in url
-    if not ok:
-        raise ValueError("download is not on GitHub's release servers")
+    trusted = (url.startswith("https://github.com/") and "/releases/download/" in url) \
+        or (url.startswith("https://gitlab.com/") and "/-/releases/" in url and "/downloads/" in url) \
+        or url.startswith("https://dl.playhorizon.dev/mods/releases/")
+    if not trusted or ".." in url or "?" in url or "#" in url:
+        raise ValueError("download is not on a release server Vesper trusts")
 
 
 def hooks_api(source):
