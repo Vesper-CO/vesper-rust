@@ -34,7 +34,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-REGISTRY_GIT = "https://gitlab.com/horizon-rust/horizon-mods.git"
+REGISTRY_GIT = "https://github.com/horizon-rust/horizon-mods"
 HERE = Path(__file__).resolve().parent
 
 
@@ -95,7 +95,7 @@ def _vesper_mixins_rev(text):
         return best[1]
     # Last resort: the tool's current head (bundles are normally tested against a pinned commit; this may differ).
     try:
-        out = _sp.run(["git", "ls-remote", "https://gitlab.com/horizon-rust/horizon-mixins.git", "HEAD"],
+        out = _sp.run(["git", "ls-remote", "https://github.com/horizon-rust/horizon-mixins", "HEAD"],
                       capture_output=True, text=True, check=True, timeout=60).stdout.split()
         if out and len(out[0]) == 40:
             print("WARNING: MIXINS_REV not found in source; using horizon-mixins HEAD " + out[0])

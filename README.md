@@ -4,7 +4,7 @@ Builds the Rust client that Vesper's **Rust** instances run: Horizon's client wi
 logo, version text and settings changed to Vesper, and everything that talked to Horizon's servers turned off
 (the "playing now" ping, the cosmetics service, Discord presence).
 
-Based on [Horizon](https://gitlab.com/horizon-rust/horizon) (MIT). See `NOTICE.md` and `LICENSE-HORIZON`.
+Based on [Horizon](https://github.com/horizon-rust/horizon) (MIT). See `NOTICE.md` and `LICENSE-HORIZON`.
 
 ## One-time setup
 
@@ -25,7 +25,7 @@ Until a build exists, Vesper falls back to Horizon's official build.
 
 ## Native mods: every mod of Horizon's library, automatically
 
-Horizon's mod library ([horizon-mods](https://gitlab.com/horizon-rust/horizon-mods)) has over a hundred native mods
+Horizon's mod library ([horizon-mods](https://github.com/horizon-rust/horizon-mods)) has over a hundred native mods
 (`.hnmod`): Rust code that is compiled into the game itself. Each weekly build runs `vesper_native.py`, which uses the
 library's own tooling (the scripts it runs every day to find the mods that do not build) to:
 

@@ -18,11 +18,13 @@ permissions:
   contents: write
 
 env:
-  # Horizon lives on GitLab now. Until it publishes its nightly as a GitLab release, the same signed nightly is on
-  # dl.playhorizon.dev. The first that answers is used; either way SHA256SUMS must carry Horizon's release signature.
-  UPSTREAM_GITLAB: https://gitlab.com/horizon-rust/horizon/-/releases/nightly/downloads
-  UPSTREAM_MIRROR: https://dl.playhorizon.dev/nightly
-  UPSTREAM_API: https://gitlab.com/api/v4/projects/horizon-rust%2Fhorizon/releases/nightly
+  # Horizon's Nightly: its GitHub release, else the GitLab release it kept, else the same signed Nightly on its own
+  # download server. The first that answers is used; whichever, SHA256SUMS must carry Horizon's release signature.
+  # Each: base|release API (whose name is the build that the per-build signature signs).
+  UPSTREAMS: >-
+    https://github.com/horizon-rust/horizon/releases/download/nightly|https://api.github.com/repos/horizon-rust/horizon/releases/tags/nightly
+    https://gitlab.com/horizon-rust/horizon/-/releases/nightly/downloads|https://gitlab.com/api/v4/projects/horizon-rust%2Fhorizon/releases/nightly
+    https://dl.playhorizon.dev/nightly|
   HORIZON_KEYS: "MU4oiIQcCxkZvbwSjjXs7SySCuM6ywRQ3nGaJYZG0gw= m++JJAsVOqwwVfOArWR4yvwctB7mxJbeapvFs2ZcUfw="
   VESPER_DISCORD_APP_ID: "1569533068992057504"
 
@@ -42,17 +44,20 @@ jobs:
 
       - name: Download Horizon's nightly source and check Horizon's signature
         run: |
-          for base in "$UPSTREAM_GITLAB" "$UPSTREAM_MIRROR"; do
-            if curl -fsSL -o UPSTREAM_SUMS "$base/SHA256SUMS"; then echo "$base" > UPSTREAM_BASE; break; fi
+          for up in $UPSTREAMS; do
+            base=${up%%|*}; api=${up#*|}
+            if curl -fsSL -o UPSTREAM_SUMS "$base/SHA256SUMS"; then echo "$base" > UPSTREAM_BASE; echo "$api" > UPSTREAM_API; break; fi
           done
-          [ -s UPSTREAM_BASE ] || { echo "::error::Horizon's nightly is neither on GitLab nor on dl.playhorizon.dev"; exit 1; }
+          [ -s UPSTREAM_BASE ] || { echo "::error::Horizon's nightly is on none of GitHub, GitLab or dl.playhorizon.dev"; exit 1; }
           base=$(cat UPSTREAM_BASE)
           echo "Horizon's nightly from $base"
           curl -fsSL -o sums.sig "$base/SHA256SUMS.sig" || true
           curl -fsSL -o sums.v2.sig "$base/SHA256SUMS.v2.sig" || true
-          # Signed messages: the nightly channel's, and a build's own ("Nightly <date> · <commit>" on GitLab).
+          # Signed messages: the nightly channel's, and a build's own (its release is named "Nightly <date> · <commit>").
           msgs=("horizon release nightly")
-          name=$(curl -fsS "$UPSTREAM_API" 2>/dev/null | jq -r '.name // empty' 2>/dev/null || true)
+          api=$(cat UPSTREAM_API)
+          name=""
+          if [ -n "$api" ]; then name=$(curl -fsS "$api" 2>/dev/null | jq -r '.name // empty' 2>/dev/null || true); fi
           re='^Nightly ([0-9]{4}-[0-9]{2}-[0-9]{2}) · ([0-9a-f]{7,40})$'
           if [[ $name =~ $re ]]; then msgs+=("horizon release nightly-${BASH_REMATCH[1]}-${BASH_REMATCH[2]}"); fi
           signed=""

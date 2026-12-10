@@ -16,7 +16,7 @@ file is checked against the size and SHA-256 the index lists, and nothing comes 
 import argparse, hashlib, json, re, shutil, subprocess, sys, time, urllib.request, zipfile
 from pathlib import Path
 
-INDEX = "https://dl.playhorizon.dev/mods/pages/index.json"
+INDEX = "https://horizon-rust.github.io/horizon-mods/index.json"
 HOOKS_FILE = "crates/horizon-client/src/game/native_hooks.rs"
 MAX_FILE = 8 << 20
 
