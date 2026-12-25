@@ -76,7 +76,7 @@ impl Game<'_> {
     /// A press in the editor: true when the menu took it (a left press on it, or a right one that would
     /// otherwise send the widget under the menu back to its corner).
     pub(super) fn vesper_press(&mut self, right: bool) -> bool {
-        let cursor = self.cursor;
+        let cursor = self.cursor.input();
         let Some(e) = self.pvp.editor.as_mut() else {
             return false;
         };
@@ -92,7 +92,7 @@ impl Game<'_> {
 
     /// The cursor moved: the menu or one of its sliders follows it while held.
     pub(super) fn vesper_drag(&mut self) -> bool {
-        let cursor = self.cursor;
+        let cursor = self.cursor.input();
         let Some(e) = self.pvp.editor.as_mut() else {
             return false;
         };

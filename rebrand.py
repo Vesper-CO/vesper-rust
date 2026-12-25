@@ -40,7 +40,8 @@ for name in ["no_resources.rs", "window_handler.rs", "loading_screen.rs"]:
     edit(first(f"{G}/runtime/{name}", f"{G}/{name}"), '.with_title("Horizon")', '.with_title("Vesper")', required=False)
 edit("crates/horizon-client/src/game.rs", '.with_title("Horizon")', '.with_title("Vesper")', required=False)
 edit(first(f"{G}/runtime/split/windows.rs", f"{G}/split/windows.rs"), '"Horizon', '"Vesper')
-edit("crates/horizon-client/src/ui_theme.rs", 'BOOT_TEXT, "Horizon"', 'BOOT_TEXT, "Vesper"')
+# The loading screen's wordmark, drawn letter by letter.
+edit("crates/horizon-client/src/ui_theme.rs", 'let word = "Horizon";', 'let word = "Vesper";')
 
 # The version line on the title screen ("Horizon 26.x (Rust)") and the nightly label in the corner.
 TITLE = first("crates/horizon-client/src/title/draw.rs", "crates/horizon-client/src/title.rs")
@@ -123,10 +124,11 @@ def vesper_hud_editor():
     draw_new = (
         "        // Vesper: the HUD editor menu replaces the buttons.\n"
         "        let snap = self.vesper_snapshot();\n"
-        "        let cursor = self.cursor;\n"
+        "        let cursor = self.cursor.pixel();\n"
         "        if let Some(e) = self.pvp.editor.as_mut() {\n"
         "            e.vesper.draw(atlas, batch, cursor, &snap);\n"
         "        }\n"
+        "        self.draw_screen_phase(batch, horizon_client::screen_draw::RenderPhase::Foreground);\n"
         "    }\n"
     )
     ok = 0 < start < end
@@ -137,41 +139,26 @@ def vesper_hud_editor():
             (editor, "    /// Opened from the PvP & HUD page: Done goes back there.\n    from_options: bool,\n}\n",
              "    /// Opened from the PvP & HUD page: Done goes back there.\n    from_options: bool,\n"
              "    /// Vesper's menu.\n    pub(super) vesper: horizon_client::vesper_hud_panel::PanelState,\n}\n"),
-            (editor, "    pub(super) fn hud_editor_press(&mut self, right: bool) {\n        let size = self.gui_size();\n",
+            (editor, "    pub(super) fn hud_editor_press(&mut self, right: bool) {\n        let cursor = self.cursor.input();\n        let size = self.gui_size();\n",
              "    pub(super) fn hud_editor_press(&mut self, right: bool) {\n        if self.vesper_press(right) {\n            return;\n        }\n"
-             "        let size = self.gui_size();\n"),
-            (editor, "            if right || !ui::hovered(self.cursor, x, y, BUTTON_W, BUTTON_H) {\n",
-             "            if true || right || !ui::hovered(self.cursor, x, y, BUTTON_W, BUTTON_H) {\n"),
-            (editor, "            e.drag = Some((id, self.cursor.0 - x, self.cursor.1 - y));\n",
-             "            e.drag = Some((id, self.cursor.0 - x, self.cursor.1 - y));\n            e.vesper.select(id.index());\n"),
+             "        let cursor = self.cursor.input();\n        let size = self.gui_size();\n"),
+            (editor, "            if right || !ui::hovered(cursor, x, y, BUTTON_W, BUTTON_H) {\n",
+             "            if true || right || !ui::hovered(cursor, x, y, BUTTON_W, BUTTON_H) {\n"),
+            (editor, "            e.drag = Some((id, cursor.0 - x, cursor.1 - y));\n",
+             "            e.drag = Some((id, cursor.0 - x, cursor.1 - y));\n            e.vesper.select(id.index());\n"),
             (editor, "    pub(super) fn hud_editor_drag(&mut self) {\n",
              "    pub(super) fn hud_editor_drag(&mut self) {\n        if self.vesper_drag() {\n            return;\n        }\n"),
             (editor, "    pub(super) fn hud_editor_release(&mut self) {\n",
              "    pub(super) fn hud_editor_release(&mut self) {\n        self.vesper_release();\n"),
             (lib, "pub mod ui_theme;\n", "pub mod ui_theme;\npub mod vesper_hud_panel;\n"),
-            (screens, "        // SpriteIconButton.withTootip: the label as a tooltip.\n        if let Some(tip) = tooltip {\n",
-             "        // Vesper: the HUD editor button, after the icon row.\n        {\n"
-             "            let (vx, vy, _) = pause_icons(w, h, links, additions.is_some(), &self.pause_rows())[3];\n"
-             "            let (vx, vy) = (vx + 24.0, vy);\n"
-             "            let hover = ui::hovered(self.cursor, vx, vy, 20.0, 20.0);\n"
-             "            ui::button(batch, atlas, vx, vy, 20.0, 20.0, &Text::empty(), true, hover);\n"
-             "            horizon_client::vesper_hud_panel::draw_pause_icon(batch, atlas, vx, vy, hover);\n"
-             "            if hover {\n                tooltip = Some(Text::literal(\"Vesper HUD editor\"));\n            }\n        }\n"
-             "        // SpriteIconButton.withTootip: the label as a tooltip.\n        if let Some(tip) = tooltip {\n"),
-            (screens, "        let friends = icons[FRIENDS_ICON];\n        let hit = pause_buttons(\n",
-             "        // Vesper: the HUD editor button, after the icon row.\n"
-             "        if ui::hovered(self.cursor, icons[3].0 + 24.0, icons[3].1, 20.0, 20.0) {\n"
-             "            self.pause_focus = None;\n            self.audio.play_button_click();\n"
-             "            self.open_hud_editor(false);\n            return Ok(());\n        }\n"
-             "        let friends = icons[FRIENDS_ICON];\n        let hit = pause_buttons(\n"),
         ]
     # Older Horizon lists game's modules in game.rs; newer finds every file under game/ itself (build.rs).
     if "mod hud_editor;\n" in texts[game]:
         edits.append((game, "mod hud_editor;\n", "mod hud_editor;\nmod vesper_hud;\n"))
-    # The pause menu: newer Horizon keeps the icon positions in a layout it builds once (screen_build.rs).
+    # The pause menu: Horizon keeps the icon positions in a layout it builds once (screen_build.rs).
     t = texts[screens]
     tip = "        // SpriteIconButton.withTootip: the label as a tooltip.\n        if let Some(tip) = tooltip {\n"
-    icon_btn = ("            let hover = ui::hovered(self.cursor, vx, vy, 20.0, 20.0);\n"
+    icon_btn = ("            let hover = ui::hovered(cursor, vx, vy, 20.0, 20.0);\n"
                 "            ui::button(batch, atlas, vx, vy, 20.0, 20.0, &Text::empty(), true, hover);\n"
                 "            horizon_client::vesper_hud_panel::draw_pause_icon(batch, atlas, vx, vy, hover);\n"
                 "            if hover {\n                tooltip = Some(Text::literal(\"Vesper HUD editor\"));\n            }\n        }\n")
@@ -179,16 +166,18 @@ def vesper_hud_editor():
              "            self.open_hud_editor(false);\n            return Ok(());\n        }\n")
     if "        let icons = layout.icons;\n        let hit = layout\n" in t:
         fg = "        self.draw_screen_phase(batch, horizon_client::screen_draw::RenderPhase::Foreground);\n" + tip
-        edits = [e for e in edits if e[0] != screens] + [
+        edits += [
             (screens, fg,
              "        // Vesper: the HUD editor button, after the icon row.\n        {\n"
              "            let (vx, vy) = (layout.icons[3].0 + 24.0, layout.icons[3].1);\n" + icon_btn + fg),
             (screens, "        let icons = layout.icons;\n        let hit = layout\n",
              "        let icons = layout.icons;\n"
              "        // Vesper: the HUD editor button, after the icon row.\n"
-             "        if ui::hovered(self.cursor, icons[3].0 + 24.0, icons[3].1, 20.0, 20.0) {\n" + click +
+             "        if ui::hovered(cursor, icons[3].0 + 24.0, icons[3].1, 20.0, 20.0) {\n" + click +
              "        let hit = layout\n"),
         ]
+    else:
+        ok = False
     for f, old, _ in edits:
         if texts[f].count(old) != 1:
             done.append(f"Vesper HUD editor: no match in {f.name} for {old.strip()[:60]!r}")
