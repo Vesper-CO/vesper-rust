@@ -43,6 +43,47 @@ edit(first(f"{G}/runtime/split/windows.rs", f"{G}/split/windows.rs"), '"Horizon'
 # The loading screen's wordmark, drawn letter by letter.
 edit("crates/horizon-client/src/ui_theme.rs", 'let word = "Horizon";', 'let word = "Vesper";')
 
+# ---- the loading screen as a world opens ------------------------------------------------------------
+# Horizon draws its own mark there because it ships none of Mojang's art. The logo is in the game files the player's own
+# account downloaded, so draw it from those, as Minecraft does: white on red, or on black with Monochrome Logo on.
+def mojang_loading_screen():
+    mark = root / first(f"{G}/interface/loading_mark.rs", f"{G}/loading_mark.rs")
+    overlay = root / "crates/horizon-client-render/src/level_loading.rs"
+    edits = [
+        (mark, "const TILE: u32 = 0xFF16_181F;", "const TILE: u32 = 0xFFEF_323D;"),
+        (overlay,
+         "            for &([x, y, rw, rh], color) in logo {\n"
+         "                let color = faded(modulate(color, tint), logo_alpha);\n"
+         "                let rect = [x as f32, y as f32, rw as f32, rh as f32];\n"
+         "                batch.fill_native(atlas, rect, color, blend);\n"
+         "            }\n",
+         "            // Vesper: the player's own copy of Mojang's logo. Its left half is stored above its right half.\n"
+         "            let _ = logo;\n"
+         "            let Some(r) = atlas.sprites.get(\"gui/title/mojangstudios\").copied() else {\n"
+         "                return;\n"
+         "            };\n"
+         "            let (x, y, half, height) = logo_layout(w, h);\n"
+         "            let middle = (r.v0 + r.v1) / 2.0;\n"
+         "            let color = faded(modulate(u32::MAX, tint), logo_alpha);\n"
+         "            let blend = if blend == Blend::Alpha { Blend::AlphaAdd } else { blend };\n"
+         "            let start = batch.vertices.len();\n"
+         "            for (left, v0, v1) in [(x, r.v0, middle), (x + half, middle, r.v1)] {\n"
+         "                let part = crate::hud::Rect { v0, v1, ..r };\n"
+         "                batch.rect_uv(left as f32, y as f32, half as f32, height as f32, part, color);\n"
+         "            }\n"
+         "            batch.blend_since(start, blend);\n"),
+    ]
+    # Both or neither: Horizon's mark on red would be neither screen.
+    if any(not f.exists() or f.read_text(encoding="utf-8").count(old) != 1 for f, old, _ in edits):
+        done.append("skipped Mojang's loading screen: Horizon changed that code")
+        return
+    for f, old, new in edits:
+        f.write_text(f.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+    done.append("ok  Mojang's loading screen")
+
+
+mojang_loading_screen()
+
 # The version line on the title screen ("Horizon 26.x (Rust)") and the nightly label in the corner.
 TITLE = first("crates/horizon-client/src/title/draw.rs", "crates/horizon-client/src/title.rs")
 edit(TITLE,
